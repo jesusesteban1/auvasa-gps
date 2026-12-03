@@ -1400,49 +1400,115 @@ $('planJourney').addEventListener('click', () => {
       return aEnd - bEnd;
     });
 
-    journeys.slice(0, 10).forEach((journey, index) => {
-      const card = document.createElement('div');
-      card.className = 'result-item';
+    
+journeys.forEach(journey => {
+  const firstLeg = journey.legs[0];
+  const lastLeg = journey.legs[journey.legs.length - 1];
 
-      const title = document.createElement('strong');
-      title.textContent = index === 0
-        ? 'Opción recomendada'
-        : 'Alternativa ' + (index + 1);
+  journey.startSeconds = timeToSeconds(
+    firstLeg.origin.departure_time
+  );
 
-      card.append(title);
+  journey.endSeconds = timeToSeconds(
+    lastLeg.destination.arrival_time
+  );
 
-      journey.legs.forEach((leg, legIndex) => {
-        const detail = document.createElement('p');
+  if (journey.endSeconds < journey.startSeconds) {
+    journey.endSeconds += 24 * 60 * 60;
+  }
 
-        detail.textContent =
-          'Línea ' + routeName(leg.trip.route_id) +
-          ' · ' + directionName(leg.trip.direction_id || '0') +
-          ' · ' + formatTime(leg.origin.departure_time) +
-          ' → ' + formatTime(leg.destination.arrival_time);
+  journey.duration = journey.endSeconds - journey.startSeconds;
+});
 
-        card.append(detail);
+journeys.sort((a, b) => a.duration - b.duration);
 
-        if (legIndex < journey.legs.length - 1) {
-          const transfer = document.createElement('small');
+journeys.slice(0, 10).forEach((journey, index) => {
+  const card = document.createElement('div');
+  card.className = 'result-item';
 
-          transfer.textContent =
-            'Transbordo en ' +
-            (stopObj(leg.destination.stop_id)?.stop_name || 'la parada');
+  const title = document.createElement('strong');
+  title.textContent = index === 0
+    ? 'Opción más rápida'
+    : 'Alternativa ' + (index + 1);
 
-          card.append(transfer);
-        }
-      });
+  card.append(title);
 
-      const changes = document.createElement('small');
-      changes.textContent =
-        journey.legs.length === 1
-          ? 'Sin transbordos'
-          : (journey.legs.length - 1) + ' transbordo(s)';
+  const firstLeg = journey.legs[0];
+  const lastLeg = journey.legs[journey.legs.length - 1];
 
-      card.append(changes);
-      output.append(card);
-    });
-  }, 50);
+  const summary = document.createElement('p');
+  summary.textContent =
+    'Salida: ' + formatTime(firstLeg.origin.departure_time) +
+    ' · Llegada: ' + formatTime(lastLeg.destination.arrival_time);
+
+  card.append(summary);
+
+  const duration = document.createElement('p');
+  duration.textContent =
+    'Duración total: ' +
+    Math.round(journey.duration / 60) + ' minutos';
+
+  card.append(duration);
+
+  journey.legs.forEach((leg, legIndex) => {
+    const detail = document.createElement('p');
+
+    detail.textContent =
+      'Autobús: Línea ' + routeName(leg.trip.route_id) +
+      ' · ' + directionName(leg.trip.direction_id || '0') +
+      ' · ' + formatTime(leg.origin.departure_time) +
+      ' → ' + formatTime(leg.destination.arrival_time);
+
+    card.append(detail);
+
+    if (legIndex < journey.legs.length - 1) {
+      const nextLeg = journey.legs[legIndex + 1];
+
+      const transferStop =
+        stopObj(leg.destination.stop_id)?.stop_name ||
+        'la parada';
+
+      const arrivalSeconds = timeToSeconds(
+        leg.destination.arrival_time
+      );
+
+      let departureSeconds = timeToSeconds(
+        nextLeg.origin.departure_time
+      );
+
+      if (departureSeconds < arrivalSeconds) {
+        departureSeconds += 24 * 60 * 60;
+      }
+
+      const waitMinutes = Math.round(
+        (departureSeconds - arrivalSeconds) / 60
+      );
+
+      const transfer = document.createElement('small');
+      transfer.textContent =
+        'Transbordo en: ' + transferStop;
+
+      card.append(transfer);
+
+      const waiting = document.createElement('small');
+      waiting.textContent =
+        'Espera para el siguiente autobús: ' +
+        waitMinutes + ' minutos';
+
+      card.append(waiting);
+    }
+  });
+
+  const changes = document.createElement('p');
+  changes.textContent =
+    journey.legs.length === 1
+      ? 'Transbordos: 0 (viaje directo)'
+      : 'Transbordos: ' + (journey.legs.length - 1);
+
+  card.append(changes);
+  output.append(card);
+});
+
 });
 
 // ==========================================

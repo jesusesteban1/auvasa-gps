@@ -1659,7 +1659,135 @@ card.addEventListener('click', () => {
 
 $('alertsResults').textContent =
   'El apartado está preparado para mostrar avisos oficiales. Todavía no hay una fuente de incidencias conectada.';
+// ==========================================
+// AUVASA GPS 4.0 - NAVEGACIÓN PASAJEROS
+// ==========================================
 
+let passengerNavigationActive = false;
+let passengerNavigationWatch = null;
+let passengerNavigationJourney = null;
+let passengerNavigationStep = 0;
+
+// Iniciar navegación
+function startPassengerNavigation() {
+
+  if (!currentJourney || !currentJourney.legs.length) {
+    alert('Primero debes calcular un viaje.');
+    return;
+  }
+
+  passengerNavigationJourney = currentJourney;
+  passengerNavigationStep = 0;
+  passengerNavigationActive = true;
+
+  showPassengerNavigationStep();
+
+  alert('Navegación iniciada.');
+}
+
+// Mostrar instrucciones
+function showPassengerNavigationStep() {
+
+  if (!passengerNavigationJourney) return;
+
+  const legs = passengerNavigationJourney.legs;
+
+  if (passengerNavigationStep >= legs.length) {
+    alert('Has llegado al destino.');
+    stopPassengerNavigation();
+    return;
+  }
+
+  const leg = legs[passengerNavigationStep];
+
+  const line = routeName(leg.trip.route_id);
+  const origin = stopObj(leg.origin.stop_id);
+  const destination = stopObj(leg.destination.stop_id);
+
+  const message =
+    'Coge la línea ' + line +
+    ' en ' + (origin ? origin.stop_name : 'tu parada de origen') +
+    '. Baja en ' +
+    (destination ? destination.stop_name : 'tu destino') + '.';
+
+  const panel = $('navigationInstruction');
+
+  if (panel) {
+    panel.textContent = message;
+  }
+
+  if ('speechSynthesis' in window) {
+    speechSynthesis.cancel();
+
+    const speech = new SpeechSynthesisUtterance(message);
+    speech.lang = 'es-ES';
+
+    speechSynthesis.speak(speech);
+  }
+}
+
+// Siguiente paso
+function nextPassengerNavigationStep() {
+
+  if (!passengerNavigationActive) return;
+
+  passengerNavigationStep++;
+
+  showPassengerNavigationStep();
+}
+
+// Finalizar navegación
+function stopPassengerNavigation() {
+
+  passengerNavigationActive = false;
+
+  if (passengerNavigationWatch !== null) {
+    navigator.geolocation.clearWatch(passengerNavigationWatch);
+    passengerNavigationWatch = null;
+  }
+
+  if (navigator.geolocation) {
+    console.log('Seguimiento GPS detenido.');
+  }
+
+  const panel = $('navigationInstruction');
+
+  if (panel) {
+    panel.textContent = 'Viaje finalizado.';
+  }
+}
+
+// Seguimiento GPS
+function activatePassengerGPS() {
+
+  if (!navigator.geolocation) {
+    alert('Tu dispositivo no permite utilizar GPS.');
+    return;
+  }
+
+  passengerNavigationWatch = navigator.geolocation.watchPosition(
+    position => {
+
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+
+      console.log('Posición GPS pasajero:', lat, lon);
+
+      if (passengerMap) {
+        passengerMap.setView([lat, lon], 16);
+      }
+
+    },
+    error => {
+      alert('No se ha podido obtener la posición GPS.');
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 3000,
+      timeout: 15000
+    }
+  );
+}
 // ==========================================
 // SERVICE WORKER
 // ==========================================

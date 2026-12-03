@@ -1750,7 +1750,7 @@ function stopPassengerNavigation() {
     console.log('Seguimiento GPS detenido.');
   }
 
-  const panel = $('navigationInstruction');
+  const panel = $('navigationStep');
 
   if (panel) {
     panel.textContent = 'Viaje finalizado.';

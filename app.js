@@ -1,7 +1,6 @@
-
 // ==========================================
 // AUVASA GPS 3.0 - MOTOR PRINCIPAL
-// CONDUCTOR + PASAJERO
+// CONDUCTOR + PASAJERO + NAVEGACIÓN PEATONAL
 // ==========================================
 
 // ==========================================
@@ -116,11 +115,11 @@ async function loadGTFS(zip) {
   };
 
   for (const name of [
-  ...required,
-  'shapes.txt',
-  'calendar.txt',
-  'calendar_dates.txt'
-]) {
+    ...required,
+    'shapes.txt',
+    'calendar.txt',
+    'calendar_dates.txt'
+  ]) {
     const file = getFile(name);
 
     if (file) {
@@ -135,38 +134,40 @@ async function loadGTFS(zip) {
   }
 
   routes = tables['routes.txt'];
-trips = tables['trips.txt'];
-stops = tables['stops.txt'];
-shapes = tables['shapes.txt'] || [];
-// Crear índices rápidos de horarios
-stopTimesByTrip = new Map();
-stopTimesByStop = new Map();
+  trips = tables['trips.txt'];
+  stops = tables['stops.txt'];
+  shapes = tables['shapes.txt'] || [];
 
-tables['stop_times.txt'].forEach(item => {
-  if (!stopTimesByTrip.has(item.trip_id)) {
-    stopTimesByTrip.set(item.trip_id, []);
-  }
+  // Crear índices rápidos de horarios
+  stopTimesByTrip = new Map();
+  stopTimesByStop = new Map();
 
-  if (!stopTimesByStop.has(item.stop_id)) {
-    stopTimesByStop.set(item.stop_id, []);
-  }
+  tables['stop_times.txt'].forEach(item => {
+    if (!stopTimesByTrip.has(item.trip_id)) {
+      stopTimesByTrip.set(item.trip_id, []);
+    }
 
-  stopTimesByTrip.get(item.trip_id).push(item);
-  stopTimesByStop.get(item.stop_id).push(item);
-});
+    if (!stopTimesByStop.has(item.stop_id)) {
+      stopTimesByStop.set(item.stop_id, []);
+    }
 
-stopTimesByTrip.forEach(items => {
-  items.sort((a, b) =>
-    Number(a.stop_sequence) - Number(b.stop_sequence)
-  );
-});
-const calendars = tables['calendar.txt'] || [];
-const calendarDates = tables['calendar_dates.txt'] || [];
+    stopTimesByTrip.get(item.trip_id).push(item);
+    stopTimesByStop.get(item.stop_id).push(item);
+  });
 
-window.gtfsCalendars = {
-  calendars,
-  calendarDates
-};
+  stopTimesByTrip.forEach(items => {
+    items.sort((a, b) =>
+      Number(a.stop_sequence) - Number(b.stop_sequence)
+    );
+  });
+
+  const calendars = tables['calendar.txt'] || [];
+  const calendarDates = tables['calendar_dates.txt'] || [];
+
+  window.gtfsCalendars = {
+    calendars,
+    calendarDates
+  };
 
   // Cargar líneas del conductor
 
@@ -1124,7 +1125,6 @@ function getActiveServiceIds(date = new Date()) {
   const calendars = window.gtfsCalendars?.calendars || [];
   const exceptions = window.gtfsCalendars?.calendarDates || [];
 
-  // Si no hay calendarios, no podemos verificar el servicio
   if (!calendars.length && !exceptions.length) {
     return null;
   }
@@ -1157,7 +1157,6 @@ function getActiveServiceIds(date = new Date()) {
     }
   });
 
-  // Aplicar excepciones oficiales
   exceptions
     .filter(item => item.date === dateKey)
     .forEach(item => {
@@ -1173,11 +1172,9 @@ function getActiveServiceIds(date = new Date()) {
 
 function isTripServiceActive(trip, activeServices) {
   if (activeServices === null) return true;
-
   return activeServices.has(trip.service_id);
 }
 
-// Convertir horas GTFS a segundos
 function timeToSeconds(time) {
   if (!time) return null;
 
@@ -1189,6 +1186,7 @@ function timeToSeconds(time) {
 
   return parts[0] * 3600 + parts[1] * 60 + parts[2];
 }
+
 // ==========================================
 // PASAJERO: PLANIFICADOR
 // ==========================================
@@ -1216,6 +1214,7 @@ function setupPlannerSearch(inputId, resultsId, type) {
 
 setupPlannerSearch('originSearch', 'originResults', 'origin');
 setupPlannerSearch('destinationSearch', 'destinationResults', 'destination');
+
 // ==========================================
 // MOTOR DE RUTAS Y TRANSBORDOS
 // ==========================================
@@ -1267,7 +1266,6 @@ function getDeparturesAtStop(stopId, earliestSeconds, activeServices) {
     );
 }
 
-
 function searchJourneys(originId, destinationId) {
   const now = new Date();
 
@@ -1280,12 +1278,10 @@ function searchJourneys(originId, destinationId) {
   const minimumTransfer = 5 * 60;
   const results = [];
 
-  // Índice rápido de viajes
   const tripById = new Map(
     trips.map(trip => [trip.trip_id, trip])
   );
 
-  // Preparar salidas válidas por parada
   const departuresByStop = new Map();
 
   stopTimesByStop.forEach((items, stopId) => {
@@ -1305,7 +1301,6 @@ function searchJourneys(originId, destinationId) {
     departuresByStop.set(stopId, valid);
   });
 
-  // Obtener salidas posteriores a una hora
   function departuresAfter(stopId, seconds, limit) {
     const items = departuresByStop.get(stopId) || [];
 
@@ -1327,7 +1322,6 @@ function searchJourneys(originId, destinationId) {
     return items.slice(low, low + limit);
   }
 
-  // Crear tramo de viaje
   function makeLeg(trip, items, startIndex, endIndex) {
     return {
       trip,
@@ -1349,7 +1343,6 @@ function searchJourneys(originId, destinationId) {
     results.push({ key, legs });
   }
 
-  // Salidas desde el origen
   const firstDepartures = departuresAfter(
     originId,
     currentSeconds,
@@ -1365,14 +1358,9 @@ function searchJourneys(originId, destinationId) {
 
     if (firstIndex < 0) continue;
 
-    for (
-      let i = firstIndex + 1;
-      i < firstItems.length;
-      i++
-    ) {
+    for (let i = firstIndex + 1; i < firstItems.length; i++) {
       const transferItem = firstItems[i];
 
-      // ¿Llegamos directamente al destino?
       if (transferItem.stop_id === destinationId) {
         addResult([
           makeLeg(firstTrip, firstItems, firstIndex, i)
@@ -1386,7 +1374,6 @@ function searchJourneys(originId, destinationId) {
 
       if (firstArrival === null) continue;
 
-      // Buscar segundo autobús
       const secondDepartures = departuresAfter(
         transferItem.stop_id,
         firstArrival + minimumTransfer,
@@ -1406,14 +1393,9 @@ function searchJourneys(originId, destinationId) {
 
         if (secondIndex < 0) continue;
 
-        for (
-          let j = secondIndex + 1;
-          j < secondItems.length;
-          j++
-        ) {
+        for (let j = secondIndex + 1; j < secondItems.length; j++) {
           const secondTransfer = secondItems[j];
 
-          // Llegada con un transbordo
           if (secondTransfer.stop_id === destinationId) {
             addResult([
               makeLeg(firstTrip, firstItems, firstIndex, i),
@@ -1428,7 +1410,6 @@ function searchJourneys(originId, destinationId) {
 
           if (secondArrival === null) continue;
 
-          // Buscar tercer autobús
           const thirdDepartures = departuresAfter(
             secondTransfer.stop_id,
             secondArrival + minimumTransfer,
@@ -1485,17 +1466,24 @@ function searchJourneys(originId, destinationId) {
 
   return results;
 }
+
+// ==========================================
+// MOSTRAR RESULTADOS DEL PLANIFICADOR
+// ==========================================
+
 $('planJourney').addEventListener('click', () => {
   const output = $('journeyResults');
   output.replaceChildren();
 
   if (!selectedOrigin || !selectedDestination) {
-    output.textContent = 'Selecciona un origen y un destino de las sugerencias.';
+    output.textContent =
+      'Selecciona un origen y un destino de las sugerencias.';
     return;
   }
 
   if (selectedOrigin.stop_id === selectedDestination.stop_id) {
-    output.textContent = 'El origen y el destino son la misma parada.';
+    output.textContent =
+      'El origen y el destino son la misma parada.';
     return;
   }
 
@@ -1521,152 +1509,137 @@ $('planJourney').addEventListener('click', () => {
       return;
     }
 
-    journeys.sort((a, b) => {
-      const aEnd = timeToSeconds(
-        a.legs[a.legs.length - 1].destination.arrival_time
-      );
-      const bEnd = timeToSeconds(
-        b.legs[b.legs.length - 1].destination.arrival_time
-      );
+    journeys.forEach(journey => {
+      const firstLeg = journey.legs[0];
+      const lastLeg = journey.legs[journey.legs.length - 1];
 
-      return aEnd - bEnd;
-    });
-
-  journeys.forEach(journey => {
-  const firstLeg = journey.legs[0];
-  const lastLeg = journey.legs[journey.legs.length - 1];
-
-  journey.startSeconds = timeToSeconds(
-    firstLeg.origin.departure_time
-  );
-
-  journey.endSeconds = timeToSeconds(
-    lastLeg.destination.arrival_time
-  );
-
-  if (journey.endSeconds < journey.startSeconds) {
-    journey.endSeconds += 24 * 60 * 60;
-  }
-
-  journey.duration = journey.endSeconds - journey.startSeconds;
-});
-
-journeys.sort((a, b) => a.duration - b.duration);
-
-journeys.slice(0, 10).forEach((journey, index) => {
-const card = document.createElement('div');
-card.className = 'result-item';
-card.style.cursor = 'pointer';
-card.title = 'Pulsa para ver este recorrido en el mapa';
-
-card.addEventListener('click', () => {
-
-  // Guardar el viaje seleccionado
-  currentJourney = journey;
-
-  // Mostrar el recorrido en el mapa
-  passengerView('map');
-
-  setTimeout(() => {
-    drawJourneyOnMap(currentJourney);
-    passengerMap.invalidateSize();
-  }, 300);
-
-  // Mostrar panel de navegación
-  const navigationPanel = $('passengerNavigation');
-
-  if (navigationPanel) {
-    navigationPanel.hidden = false;
-  }
-
-  // Mostrar instrucciones iniciales
-  $('navigationStep').textContent =
-    'Recorrido seleccionado. Pulsa Activar seguimiento GPS cuando estés preparado.';
-});
-
-  const title = document.createElement('strong');
-  title.textContent = index === 0
-    ? 'Opción más rápida'
-    : 'Alternativa ' + (index + 1);
-
-  card.append(title);
-
-  const firstLeg = journey.legs[0];
-  const lastLeg = journey.legs[journey.legs.length - 1];
-
-  const summary = document.createElement('p');
-  summary.textContent =
-    'Salida: ' + formatTime(firstLeg.origin.departure_time) +
-    ' · Llegada: ' + formatTime(lastLeg.destination.arrival_time);
-
-  card.append(summary);
-
-  const duration = document.createElement('p');
-  duration.textContent =
-    'Duración total: ' +
-    Math.round(journey.duration / 60) + ' minutos';
-
-  card.append(duration);
-
-  journey.legs.forEach((leg, legIndex) => {
-    const detail = document.createElement('p');
-
-    detail.textContent =
-      'Autobús: Línea ' + routeName(leg.trip.route_id) +
-      ' · ' + directionName(leg.trip.direction_id || '0') +
-      ' · ' + formatTime(leg.origin.departure_time) +
-      ' → ' + formatTime(leg.destination.arrival_time);
-
-    card.append(detail);
-
-    if (legIndex < journey.legs.length - 1) {
-      const nextLeg = journey.legs[legIndex + 1];
-
-      const transferStop =
-        stopObj(leg.destination.stop_id)?.stop_name ||
-        'la parada';
-
-      const arrivalSeconds = timeToSeconds(
-        leg.destination.arrival_time
+      journey.startSeconds = timeToSeconds(
+        firstLeg.origin.departure_time
       );
 
-      let departureSeconds = timeToSeconds(
-        nextLeg.origin.departure_time
+      journey.endSeconds = timeToSeconds(
+        lastLeg.destination.arrival_time
       );
 
-      if (departureSeconds < arrivalSeconds) {
-        departureSeconds += 24 * 60 * 60;
+      if (journey.endSeconds < journey.startSeconds) {
+        journey.endSeconds += 24 * 60 * 60;
       }
 
-      const waitMinutes = Math.round(
-        (departureSeconds - arrivalSeconds) / 60
-      );
+      journey.duration =
+        journey.endSeconds - journey.startSeconds;
+    });
 
-      const transfer = document.createElement('small');
-      transfer.textContent =
-        'Transbordo en: ' + transferStop;
+    journeys.sort((a, b) => a.duration - b.duration);
 
-      card.append(transfer);
+    journeys.slice(0, 10).forEach((journey, index) => {
+      const card = document.createElement('div');
+      card.className = 'result-item';
+      card.style.cursor = 'pointer';
+      card.title = 'Pulsa para ver este recorrido en el mapa';
 
-      const waiting = document.createElement('small');
-      waiting.textContent =
-        'Espera para el siguiente autobús: ' +
-        waitMinutes + ' minutos';
+      card.addEventListener('click', () => {
+        currentJourney = journey;
 
-      card.append(waiting);
-    }
-  });
+        passengerView('map');
 
-  const changes = document.createElement('p');
-  changes.textContent =
-    journey.legs.length === 1
-      ? 'Transbordos: 0 (viaje directo)'
-      : 'Transbordos: ' + (journey.legs.length - 1);
+        setTimeout(() => {
+          drawJourneyOnMap(currentJourney);
+          passengerMap.invalidateSize();
+        }, 300);
 
-  card.append(changes);
-  output.append(card);
-});
-},50);
+        const navigationPanel = $('passengerNavigation');
+
+        if (navigationPanel) {
+          navigationPanel.hidden = false;
+        }
+
+        $('navigationStep').textContent =
+          'Recorrido seleccionado. Pulsa Activar seguimiento GPS cuando estés preparado.';
+      });
+
+      const title = document.createElement('strong');
+      title.textContent = index === 0
+        ? 'Opción más rápida'
+        : 'Alternativa ' + (index + 1);
+
+      card.append(title);
+
+      const firstLeg = journey.legs[0];
+      const lastLeg = journey.legs[journey.legs.length - 1];
+
+      const summary = document.createElement('p');
+      summary.textContent =
+        'Salida: ' + formatTime(firstLeg.origin.departure_time) +
+        ' · Llegada: ' + formatTime(lastLeg.destination.arrival_time);
+
+      card.append(summary);
+
+      const duration = document.createElement('p');
+      duration.textContent =
+        'Duración total: ' +
+        Math.round(journey.duration / 60) + ' minutos';
+
+      card.append(duration);
+
+      journey.legs.forEach((leg, legIndex) => {
+        const detail = document.createElement('p');
+
+        detail.textContent =
+          'Autobús: Línea ' + routeName(leg.trip.route_id) +
+          ' · ' + directionName(leg.trip.direction_id || '0') +
+          ' · ' + formatTime(leg.origin.departure_time) +
+          ' → ' + formatTime(leg.destination.arrival_time);
+
+        card.append(detail);
+
+        if (legIndex < journey.legs.length - 1) {
+          const nextLeg = journey.legs[legIndex + 1];
+
+          const transferStop =
+            stopObj(leg.destination.stop_id)?.stop_name ||
+            'la parada';
+
+          const arrivalSeconds = timeToSeconds(
+            leg.destination.arrival_time
+          );
+
+          let departureSeconds = timeToSeconds(
+            nextLeg.origin.departure_time
+          );
+
+          if (departureSeconds < arrivalSeconds) {
+            departureSeconds += 24 * 60 * 60;
+          }
+
+          const waitMinutes = Math.round(
+            (departureSeconds - arrivalSeconds) / 60
+          );
+
+          const transfer = document.createElement('small');
+          transfer.textContent =
+            'Transbordo en: ' + transferStop;
+
+          card.append(transfer);
+
+          const waiting = document.createElement('small');
+          waiting.textContent =
+            'Espera para el siguiente autobús: ' +
+            waitMinutes + ' minutos';
+
+          card.append(waiting);
+        }
+      });
+
+      const changes = document.createElement('p');
+      changes.textContent =
+        journey.legs.length === 1
+          ? 'Transbordos: 0 (viaje directo)'
+          : 'Transbordos: ' + (journey.legs.length - 1);
+
+      card.append(changes);
+      output.append(card);
+    });
+  }, 50);
 });
 
 // ==========================================
@@ -1674,8 +1647,10 @@ card.addEventListener('click', () => {
 // ==========================================
 
 $('alertsResults').textContent =
-  'El apartado está preparado para mostrar avisos oficiales. Todavía no hay una fuente de incidencias // ==========================================
-// AUVASA GPS 4.1 - NAVEGACIÓN PASAJEROS
+  'El apartado está preparado para mostrar avisos oficiales. Todavía no hay una fuente de incidencias conectada.';
+// ==========================================
+// AUVASA GPS 4.2 - NAVEGACIÓN PASAJEROS
+// GPS + RUTAS PEATONALES + TRANSBORDOS
 // ==========================================
 
 let passengerNavigationActive = false;
@@ -1684,9 +1659,23 @@ let passengerNavigationJourney = null;
 let passengerNavigationStep = 0;
 let passengerNavigationStopIndex = 0;
 let passengerWaitingForTransfer = false;
+let passengerNavigationPhase = 'inactive';
 let currentJourney = null;
+
 let announcedPassengerStops = new Set();
 let passengerPositionMarker = null;
+let passengerWalkingLayer = null;
+let passengerWalkingTargetKey = null;
+let passengerWalkingRequestId = 0;
+let passengerWalkingInstructions = [];
+let passengerWalkingInstructionIndex = 0;
+let passengerWalkingTarget = null;
+let passengerLastPosition = null;
+let passengerOriginalNextButtonText = null;
+
+// Servicio público de rutas peatonales Valhalla
+const PEDESTRIAN_ROUTING_URL =
+  'https://valhalla1.openstreetmap.de/route';
 
 // ==========================================
 // VOZ DEL PASAJERO
@@ -1728,6 +1717,268 @@ function passengerDistance(lat1, lon1, lat2, lon2) {
 }
 
 // ==========================================
+// DECODIFICAR POLILÍNEA VALHALLA
+// ==========================================
+
+function decodeValhallaPolyline(encoded, precision = 6) {
+  const coordinates = [];
+  let index = 0;
+  let lat = 0;
+  let lon = 0;
+
+  while (index < encoded.length) {
+    let result = 0;
+    let shift = 0;
+    let byte;
+
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20 && index < encoded.length);
+
+    const deltaLat =
+      result & 1 ? ~(result >> 1) : result >> 1;
+
+    lat += deltaLat;
+
+    result = 0;
+    shift = 0;
+
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20 && index < encoded.length);
+
+    const deltaLon =
+      result & 1 ? ~(result >> 1) : result >> 1;
+
+    lon += deltaLon;
+
+    coordinates.push([
+      lat / Math.pow(10, precision),
+      lon / Math.pow(10, precision)
+    ]);
+  }
+
+  return coordinates;
+}
+
+// ==========================================
+// LIMPIAR RUTA PEATONAL
+// ==========================================
+
+function clearPassengerWalkingRoute() {
+  if (passengerWalkingLayer && passengerMap) {
+    passengerMap.removeLayer(passengerWalkingLayer);
+  }
+
+  passengerWalkingLayer = null;
+  passengerWalkingInstructions = [];
+  passengerWalkingInstructionIndex = 0;
+  passengerWalkingTargetKey = null;
+  passengerWalkingTarget = null;
+}
+
+// ==========================================
+// SOLICITAR RUTA PEATONAL
+// ==========================================
+
+async function calculatePassengerWalkingRoute(
+  latitude,
+  longitude,
+  destinationStop
+) {
+  if (
+    !destinationStop ||
+    !destinationStop.stop_lat ||
+    !destinationStop.stop_lon
+  ) {
+    return;
+  }
+
+  if (!passengerMap) {
+    initPassengerMap();
+  }
+
+  const destinationLat = Number(destinationStop.stop_lat);
+  const destinationLon = Number(destinationStop.stop_lon);
+
+  const targetKey =
+    destinationStop.stop_id ||
+    destinationLat + ',' + destinationLon;
+
+  // Evitar solicitar repetidamente la misma ruta
+  if (passengerWalkingTargetKey === targetKey) {
+    return;
+  }
+
+  passengerWalkingTargetKey = targetKey;
+  passengerWalkingTarget = destinationStop;
+
+  const requestId = ++passengerWalkingRequestId;
+
+  $('navigationDetails').textContent =
+    'Calculando ruta a pie hasta ' +
+    destinationStop.stop_name + '...';
+
+  const requestBody = {
+    locations: [
+      {
+        lat: latitude,
+        lon: longitude
+      },
+      {
+        lat: destinationLat,
+        lon: destinationLon
+      }
+    ],
+    costing: 'pedestrian',
+    units: 'kilometers',
+    language: 'es-ES',
+    directions_options: {
+      units: 'kilometers'
+    }
+  };
+
+  try {
+    const response = await fetch(PEDESTRIAN_ROUTING_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(requestBody)
+    });
+
+    if (!response.ok) {
+      throw new Error('El servicio de rutas no está disponible.');
+    }
+
+    const data = await response.json();
+
+    if (requestId !== passengerWalkingRequestId) {
+      return;
+    }
+
+    const leg = data.trip?.legs?.[0];
+
+    if (!leg || !leg.shape) {
+      throw new Error('No se ha podido calcular el recorrido peatonal.');
+    }
+
+    const points = decodeValhallaPolyline(leg.shape, 6);
+
+    if (!points.length) {
+      throw new Error('La ruta peatonal no contiene coordenadas.');
+    }
+
+    if (passengerWalkingLayer && passengerMap) {
+      passengerMap.removeLayer(passengerWalkingLayer);
+    }
+
+    passengerWalkingLayer = L.polyline(points, {
+      color: '#16a34a',
+      weight: 6,
+      opacity: 0.95,
+      dashArray: '10, 7'
+    }).addTo(passengerMap);
+
+    passengerMap.fitBounds(
+      passengerWalkingLayer.getBounds(),
+      { padding: [40, 40] }
+    );
+
+    passengerWalkingInstructions =
+      (leg.maneuvers || []).map(maneuver => ({
+        instruction: maneuver.instruction || 'Continúa por esta calle.',
+        distance: Number(maneuver.length || 0) * 1000,
+        time: Number(maneuver.time || 0)
+      }));
+
+    passengerWalkingInstructionIndex = 0;
+
+    const summary = data.trip.summary || {};
+    const distanceMeters = Math.round(
+      Number(summary.length || 0) * 1000
+    );
+
+    const minutes = Math.max(
+      1,
+      Math.round(Number(summary.time || 0) / 60)
+    );
+
+    $('navigationDetails').textContent =
+      'A pie: ' + distanceMeters + ' metros · ' +
+      minutes + ' minutos aproximadamente. ' +
+      'Destino: ' + destinationStop.stop_name;
+
+    showPassengerWalkingInstruction();
+
+    console.log(
+      'Ruta peatonal calculada:',
+      passengerWalkingInstructions
+    );
+
+  } catch (error) {
+    console.error('Error de ruta peatonal:', error);
+
+    if (requestId !== passengerWalkingRequestId) {
+      return;
+    }
+
+    $('navigationDetails').textContent =
+      'No se ha podido calcular la ruta por calles. ' +
+      'Se muestra la distancia GPS hasta la parada.';
+
+    passengerWalkingInstructions = [];
+    passengerWalkingInstructionIndex = 0;
+
+    // Dibujar una línea orientativa si falla el servicio
+    if (passengerWalkingLayer && passengerMap) {
+      passengerMap.removeLayer(passengerWalkingLayer);
+    }
+
+    passengerWalkingLayer = L.polyline([
+      [latitude, longitude],
+      [destinationLat, destinationLon]
+    ], {
+      color: '#d97706',
+      weight: 4,
+      opacity: 0.8,
+      dashArray: '6, 8'
+    }).addTo(passengerMap);
+  }
+}
+
+// ==========================================
+// MOSTRAR INDICACIÓN PEATONAL
+// ==========================================
+
+function showPassengerWalkingInstruction() {
+  if (!passengerWalkingInstructions.length) return;
+
+  const instruction =
+    passengerWalkingInstructions[
+      passengerWalkingInstructionIndex
+    ];
+
+  if (!instruction) return;
+
+  const message =
+    'A pie: ' + instruction.instruction;
+
+  $('navigationStep').textContent = message;
+
+  $('navigationDetails').textContent =
+    'Indicaciones peatonales · ' +
+    Math.round(instruction.distance) +
+    ' metros en este tramo.';
+
+  passengerSpeak(message);
+}
+
+// ==========================================
 // INICIAR NAVEGACIÓN
 // ==========================================
 
@@ -1743,21 +1994,55 @@ function startPassengerNavigation() {
   }
 
   if (passengerNavigationWatch !== null) {
-    navigator.geolocation.clearWatch(passengerNavigationWatch);
+    navigator.geolocation.clearWatch(
+      passengerNavigationWatch
+    );
   }
 
   passengerNavigationJourney = currentJourney;
   passengerNavigationStep = 0;
-  passengerNavigationStopIndex =
-    passengerNavigationJourney.legs[0].startIndex + 1;
+
+  const firstLeg = passengerNavigationJourney.legs[0];
+
+  passengerNavigationStopIndex = firstLeg.startIndex;
 
   passengerWaitingForTransfer = false;
   passengerNavigationActive = true;
+  passengerNavigationPhase = 'walkingToStop';
+
   announcedPassengerStops.clear();
+
+  clearPassengerWalkingRoute();
 
   $('passengerNavigation').hidden = false;
 
-  showPassengerNavigationStep();
+  const nextButton = $('nextNavigationStep');
+
+  if (nextButton) {
+    passengerOriginalNextButtonText = nextButton.textContent;
+    nextButton.textContent = 'Ya he llegado / He subido';
+  }
+
+  const origin = stopObj(firstLeg.origin.stop_id);
+
+  if (!origin) {
+    alert('No se encuentra la parada de origen.');
+    stopPassengerNavigation();
+    return;
+  }
+
+  $('navigationStep').textContent =
+    'Primero vamos a ir andando hasta la parada ' +
+    origin.stop_name + '.';
+
+  $('navigationDetails').textContent =
+    'Obteniendo tu ubicación GPS...';
+
+  passengerSpeak(
+    'Vamos a caminar hasta la parada ' +
+    origin.stop_name
+  );
+
   activatePassengerGPS();
 
   if (passengerMap) {
@@ -1766,7 +2051,7 @@ function startPassengerNavigation() {
 }
 
 // ==========================================
-// MOSTRAR ETAPA ACTUAL
+// MOSTRAR ETAPA DE AUTOBÚS
 // ==========================================
 
 function showPassengerNavigationStep() {
@@ -1808,14 +2093,47 @@ function showPassengerNavigationStep() {
 }
 
 // ==========================================
-// LLEGADA A UNA PARADA
+// CONFIRMAR LLEGADA A LA PARADA DE ORIGEN
+// ==========================================
+
+function passengerArrivedAtBoardingStop() {
+  const leg =
+    passengerNavigationJourney.legs[
+      passengerNavigationStep
+    ];
+
+  const origin = stopObj(leg.origin.stop_id);
+
+  passengerNavigationPhase = 'waitingToBoard';
+
+  clearPassengerWalkingRoute();
+
+  const message =
+    'Has llegado a ' +
+    (origin ? origin.stop_name : 'la parada') +
+    '. Busca la línea ' +
+    routeName(leg.trip.route_id) +
+    '. Cuando subas al autobús, pulsa el botón para continuar.';
+
+  $('navigationStep').textContent = message;
+
+  $('navigationDetails').textContent =
+    'Estás en la parada de origen. Esperando confirmación de subida.';
+
+  passengerSpeak(message);
+}
+
+// ==========================================
+// LLEGADA A UNA PARADA DEL RECORRIDO
 // ==========================================
 
 function passengerReachedStop(stop) {
-  passengerSpeak('Has llegado a ' + stop.stop_name + '.');
-
   const leg =
-    passengerNavigationJourney.legs[passengerNavigationStep];
+    passengerNavigationJourney.legs[
+      passengerNavigationStep
+    ];
+
+  if (!leg) return;
 
   if (passengerNavigationStopIndex < leg.endIndex) {
     passengerNavigationStopIndex++;
@@ -1826,19 +2144,17 @@ function passengerReachedStop(stop) {
     const nextStop = stopObj(nextItem.stop_id);
 
     if (nextStop) {
-      $('navigationStep').textContent =
-        'Siguiente parada: ' + nextStop.stop_name;
+      const message =
+        'Próxima parada: ' + nextStop.stop_name;
 
-      passengerSpeak(
-        'Próxima parada: ' + nextStop.stop_name
-      );
+      $('navigationStep').textContent = message;
+      passengerSpeak(message);
     }
 
     return;
   }
 
-  // Llegada al destino final
-
+  // Llegada al destino final del viaje
   if (
     passengerNavigationStep ===
     passengerNavigationJourney.legs.length - 1
@@ -1848,63 +2164,170 @@ function passengerReachedStop(stop) {
   }
 
   // Llegada al punto de transbordo
-
   passengerWaitingForTransfer = true;
+  passengerNavigationPhase = 'walkingToTransfer';
 
   const nextLeg =
     passengerNavigationJourney.legs[
       passengerNavigationStep + 1
     ];
 
-  const nextLine = routeName(nextLeg.trip.route_id);
-  const transferName = stop.stop_name;
+  const nextStop = stopObj(nextLeg.origin.stop_id);
 
   const message =
-    'Has llegado al punto de transbordo: ' +
-    transferName +
-    '. Debes cambiar al autobús de la línea ' +
-    nextLine +
-    '. Cuando hayas subido, pulsa Siguiente etapa.';
+    'Has llegado al punto de transbordo. ' +
+    'Ahora debes dirigirte a la parada de la línea ' +
+    routeName(nextLeg.trip.route_id) + '.';
 
   $('navigationStep').textContent = message;
 
   $('navigationDetails').textContent =
-    'Transbordo pendiente · Línea siguiente: ' + nextLine;
+    'Calculando recorrido a pie hasta la siguiente parada...';
 
   passengerSpeak(message);
+
+  if (nextStop) {
+    passengerWalkingTargetKey = null;
+
+    if (passengerLastPosition) {
+      calculatePassengerWalkingRoute(
+        passengerLastPosition.lat,
+        passengerLastPosition.lon,
+        nextStop
+      );
+    }
+  }
 }
 
 // ==========================================
-// CONTINUAR DESPUÉS DEL TRANSBORDO
+// BOTÓN: CONFIRMAR LLEGADA O SUBIDA
 // ==========================================
 
 function nextPassengerNavigationStep() {
   if (!passengerNavigationActive) return;
 
-  if (!passengerWaitingForTransfer) {
+  // Ya hemos llegado a la parada de origen
+  if (passengerNavigationPhase === 'waitingToBoard') {
+    passengerNavigationPhase = 'riding';
+
+    const leg =
+      passengerNavigationJourney.legs[
+        passengerNavigationStep
+      ];
+
+    passengerNavigationStopIndex = leg.startIndex + 1;
+
+    const message =
+      'Viaje iniciado. Línea ' +
+      routeName(leg.trip.route_id) +
+      '. Próxima parada: ' +
+      (stopObj(leg.items[passengerNavigationStopIndex]?.stop_id)?.stop_name ||
+        'siguiente parada') + '.';
+
+    $('navigationStep').textContent = message;
+
     $('navigationDetails').textContent =
-      'Continúa hasta la siguiente parada o hasta el punto de transbordo.';
+      'Seguimiento GPS del autobús activo.';
+
+    passengerSpeak(message);
     return;
   }
 
-  passengerNavigationStep++;
+  // Hemos llegado a la parada de transbordo
+  if (passengerNavigationPhase === 'waitingForTransferBoarding') {
+    passengerNavigationStep++;
 
-  const nextLeg =
-    passengerNavigationJourney.legs[passengerNavigationStep];
+    const nextLeg =
+      passengerNavigationJourney.legs[
+        passengerNavigationStep
+      ];
 
-  passengerNavigationStopIndex = nextLeg.startIndex + 1;
+    if (!nextLeg) {
+      finishPassengerNavigation();
+      return;
+    }
 
-  passengerWaitingForTransfer = false;
+    passengerNavigationStopIndex = nextLeg.startIndex + 1;
 
-  showPassengerNavigationStep();
+    passengerWaitingForTransfer = false;
+    passengerNavigationPhase = 'riding';
+
+    clearPassengerWalkingRoute();
+
+    showPassengerNavigationStep();
+    return;
+  }
+
+  if (passengerNavigationPhase === 'walkingToTransfer') {
+    $('navigationDetails').textContent =
+      'Sigue las indicaciones a pie hasta la parada del siguiente autobús.';
+    return;
+  }
+
+  $('navigationDetails').textContent =
+    'Sigue el recorrido. Te avisaremos al acercarte a la siguiente parada.';
 }
 
 // ==========================================
-// FINALIZAR VIAJE CORRECTAMENTE
+// DETECTAR LLEGADA A PARADA PEATONAL
+// ==========================================
+
+function checkPassengerWalkingArrival(lat, lon, targetStop) {
+  if (!targetStop) return;
+
+  const distance = passengerDistance(
+    lat,
+    lon,
+    Number(targetStop.stop_lat),
+    Number(targetStop.stop_lon)
+  );
+
+  if (distance > 35) return;
+
+  if (passengerNavigationPhase === 'walkingToStop') {
+    passengerArrivedAtBoardingStop();
+    return;
+  }
+
+  if (passengerNavigationPhase === 'walkingToTransfer') {
+    passengerNavigationPhase = 'waitingForTransferBoarding';
+    passengerWaitingForTransfer = true;
+
+    clearPassengerWalkingRoute();
+
+    const message =
+      'Has llegado a la parada del transbordo. ' +
+      'Busca la línea ' +
+      routeName(
+        passengerNavigationJourney.legs[
+          passengerNavigationStep + 1
+        ].trip.route_id
+      ) +
+      ' y pulsa Siguiente etapa cuando hayas subido.';
+
+    $('navigationStep').textContent = message;
+
+    $('navigationDetails').textContent =
+      'Parada de transbordo alcanzada.';
+
+    passengerSpeak(message);
+
+    const button = $('nextNavigationStep');
+
+    if (button) {
+      button.textContent = 'Siguiente etapa';
+    }
+  }
+}
+
+// ==========================================
+// FINALIZAR VIAJE
 // ==========================================
 
 function finishPassengerNavigation() {
   passengerNavigationActive = false;
+  passengerNavigationPhase = 'finished';
+  passengerWaitingForTransfer = false;
 
   if (passengerNavigationWatch !== null) {
     navigator.geolocation.clearWatch(
@@ -1913,23 +2336,33 @@ function finishPassengerNavigation() {
 
     passengerNavigationWatch = null;
   }
+
+  clearPassengerWalkingRoute();
 
   const message =
     'Has llegado a tu destino. Fin del recorrido.';
 
   $('navigationStep').textContent = message;
+
   $('navigationDetails').textContent =
     'Viaje completado correctamente.';
 
   passengerSpeak(message);
+
+  const button = $('nextNavigationStep');
+
+  if (button && passengerOriginalNextButtonText) {
+    button.textContent = passengerOriginalNextButtonText;
+  }
 }
 
 // ==========================================
-// DETENER NAVEGACIÓN MANUALMENTE
+// DETENER NAVEGACIÓN
 // ==========================================
 
 function stopPassengerNavigation() {
   passengerNavigationActive = false;
+  passengerNavigationPhase = 'inactive';
   passengerWaitingForTransfer = false;
 
   if (passengerNavigationWatch !== null) {
@@ -1938,6 +2371,12 @@ function stopPassengerNavigation() {
     );
 
     passengerNavigationWatch = null;
+  }
+
+  clearPassengerWalkingRoute();
+
+  if ('speechSynthesis' in window) {
+    speechSynthesis.cancel();
   }
 
   $('navigationStep').textContent =
@@ -1945,10 +2384,16 @@ function stopPassengerNavigation() {
 
   $('navigationDetails').textContent =
     'Puedes seleccionar otro recorrido.';
+
+  const button = $('nextNavigationStep');
+
+  if (button && passengerOriginalNextButtonText) {
+    button.textContent = passengerOriginalNextButtonText;
+  }
 }
 
 // ==========================================
-// SEGUIMIENTO GPS DEL PASAJERO
+// GPS DEL PASAJERO
 // ==========================================
 
 function activatePassengerGPS() {
@@ -1961,20 +2406,17 @@ function activatePassengerGPS() {
         const lat = position.coords.latitude;
         const lon = position.coords.longitude;
 
-        console.log(
-          'GPS pasajero:',
-          lat,
-          lon
-        );
+        passengerLastPosition = { lat, lon };
 
-        // Actualizar posición en el mapa
+        console.log('GPS pasajero:', lat, lon);
 
+        // Actualizar marcador de posición
         if (passengerMap) {
-          const position = [lat, lon];
+          const currentPosition = [lat, lon];
 
           if (!passengerPositionMarker) {
             passengerPositionMarker =
-              L.circleMarker(position, {
+              L.circleMarker(currentPosition, {
                 radius: 9,
                 color: '#087fc1',
                 fillColor: '#ffffff',
@@ -1983,17 +2425,106 @@ function activatePassengerGPS() {
               }).addTo(passengerMap);
 
           } else {
-            passengerPositionMarker.setLatLng(position);
+            passengerPositionMarker.setLatLng(currentPosition);
           }
 
-          passengerMap.panTo(position);
+          passengerMap.panTo(currentPosition);
         }
 
         if (
           !passengerNavigationActive ||
-          !passengerNavigationJourney ||
-          passengerWaitingForTransfer
+          !passengerNavigationJourney
         ) {
+          return;
+        }
+
+        // FASE 1: CAMINAR HASTA LA PARADA DE ORIGEN
+        if (
+          passengerNavigationPhase === 'walkingToStop'
+        ) {
+          const firstLeg =
+            passengerNavigationJourney.legs[0];
+
+          const origin = stopObj(firstLeg.origin.stop_id);
+
+          if (!origin) return;
+
+          const distance = passengerDistance(
+            lat,
+            lon,
+            Number(origin.stop_lat),
+            Number(origin.stop_lon)
+          );
+
+          $('navigationDetails').textContent =
+            'Distancia a la parada: ' +
+            Math.round(distance) + ' metros.';
+
+          if (!passengerWalkingTargetKey) {
+            calculatePassengerWalkingRoute(
+              lat,
+              lon,
+              origin
+            );
+          }
+
+          checkPassengerWalkingArrival(lat, lon, origin);
+          return;
+        }
+
+        // FASE 2: CAMINAR ENTRE PARADAS DE TRANSBORDO
+        if (
+          passengerNavigationPhase === 'walkingToTransfer'
+        ) {
+          const nextLeg =
+            passengerNavigationJourney.legs[
+              passengerNavigationStep + 1
+            ];
+
+          if (!nextLeg) return;
+
+          const transferStop = stopObj(nextLeg.origin.stop_id);
+
+          if (!transferStop) return;
+
+          const distance = passengerDistance(
+            lat,
+            lon,
+            Number(transferStop.stop_lat),
+            Number(transferStop.stop_lon)
+          );
+
+          $('navigationDetails').textContent =
+            'Caminando al transbordo: ' +
+            Math.round(distance) + ' metros.';
+
+          if (!passengerWalkingTargetKey) {
+            calculatePassengerWalkingRoute(
+              lat,
+              lon,
+              transferStop
+            );
+          }
+
+          checkPassengerWalkingArrival(
+            lat,
+            lon,
+            transferStop
+          );
+
+          return;
+        }
+
+        // FASES DE ESPERA: NO AVANZAR PARADAS
+        if (
+          passengerNavigationPhase === 'waitingToBoard' ||
+          passengerNavigationPhase === 'waitingForTransferBoarding'
+        ) {
+          return;
+        }
+
+        // FASE 3: SEGUIMIENTO DURANTE EL AUTOBÚS
+        if (passengerNavigationPhase !== 'riding') {
           return;
         }
 
@@ -2031,8 +2562,6 @@ function activatePassengerGPS() {
           passengerNavigationStopIndex + '-' +
           stop.stop_id;
 
-        // Aviso a 200 metros
-
         if (
           distance <= 200 &&
           !announcedPassengerStops.has(stopKey)
@@ -2046,18 +2575,13 @@ function activatePassengerGPS() {
           );
         }
 
-        // Llegada a menos de 50 metros
-
         if (distance <= 50) {
           passengerReachedStop(stop);
         }
       },
 
       error => {
-        console.error(
-          'Error GPS pasajero:',
-          error
-        );
+        console.error('Error GPS pasajero:', error);
 
         $('navigationDetails').textContent =
           'No se ha podido obtener la posición GPS: ' +
@@ -2073,7 +2597,7 @@ function activatePassengerGPS() {
 }
 
 // ==========================================
-// CONECTAR BOTONES
+// CONECTAR BOTONES DE NAVEGACIÓN
 // ==========================================
 
 $('startPassengerGPS').addEventListener(
@@ -2090,6 +2614,7 @@ $('stopPassengerNavigation').addEventListener(
   'click',
   stopPassengerNavigation
 );
+
 // ==========================================
 // SERVICE WORKER
 // ==========================================

@@ -731,6 +731,138 @@ function drawPassengerMap(selectedLine) {
   }
 }
 
+function drawJourneyOnMap(journey) {
+  if (!passengerMap || !journey || !journey.legs.length) return;
+
+  passengerRouteLayer.clearLayers();
+  passengerStopLayer.clearLayers();
+
+  const colors = ['#087fc1', '#e58a22', '#8b5cf6'];
+  const bounds = [];
+
+  journey.legs.forEach((leg, index) => {
+    let points = [];
+
+    if (leg.trip.shape_id) {
+      points = shapes
+        .filter(s => s.shape_id === leg.trip.shape_id)
+        .sort((a, b) =>
+          Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence)
+        )
+        .map(s => [
+          Number(s.shape_pt_lat),
+          Number(s.shape_pt_lon)
+        ])
+        .filter(p =>
+          Number.isFinite(p[0]) && Number.isFinite(p[1])
+        );
+    }
+
+    if (points.length < 2) {
+      points = tripStops(leg.trip.trip_id)
+        .map(item => stopObj(item.stop_id))
+        .filter(stop => stop && stop.stop_lat && stop.stop_lon)
+        .map(stop => [
+          Number(stop.stop_lat),
+          Number(stop.stop_lon)
+        ]);
+    }
+
+    if (points.length >= 2) {
+      L.polyline(points, {
+        color: colors[index % colors.length],
+        weight: 7,
+        opacity: 0.9
+      })
+      .bindPopup('Línea ' + routeName(leg.trip.route_id))
+      .addTo(passengerRouteLayer);
+
+      bounds.push(...points);
+    }
+
+    tripStops(leg.trip.trip_id).forEach(item => {
+      const stop = stopObj(item.stop_id);
+      if (!stop || !stop.stop_lat || !stop.stop_lon) return;
+
+      L.circleMarker([
+        Number(stop.stop_lat),
+        Number(stop.stop_lon)
+      ], {
+        radius: 4,
+        color: colors[index % colors.length],
+        fillColor: '#ffffff',
+        fillOpacity: 1,
+        weight: 2
+      })
+      .bindPopup(stop.stop_name)
+      .addTo(passengerStopLayer);
+    });
+  });
+
+  const firstLeg = journey.legs[0];
+  const lastLeg = journey.legs[journey.legs.length - 1];
+
+  const origin = stopObj(firstLeg.origin.stop_id);
+  const destination = stopObj(lastLeg.destination.stop_id);
+
+  if (origin && origin.stop_lat && origin.stop_lon) {
+    L.circleMarker([
+      Number(origin.stop_lat),
+      Number(origin.stop_lon)
+    ], {
+      radius: 9,
+      color: '#15803d',
+      fillColor: '#22c55e',
+      fillOpacity: 1,
+      weight: 3
+    })
+    .bindPopup('Origen: ' + origin.stop_name)
+    .addTo(passengerStopLayer);
+  }
+
+  if (destination && destination.stop_lat && destination.stop_lon) {
+    L.circleMarker([
+      Number(destination.stop_lat),
+      Number(destination.stop_lon)
+    ], {
+      radius: 9,
+      color: '#b91c1c',
+      fillColor: '#ef4444',
+      fillOpacity: 1,
+      weight: 3
+    })
+    .bindPopup('Destino: ' + destination.stop_name)
+    .addTo(passengerStopLayer);
+  }
+
+  journey.legs.slice(0, -1).forEach(leg => {
+    const transfer = stopObj(leg.destination.stop_id);
+    if (!transfer || !transfer.stop_lat || !transfer.stop_lon) return;
+
+    L.circleMarker([
+      Number(transfer.stop_lat),
+      Number(transfer.stop_lon)
+    ], {
+      radius: 8,
+      color: '#c27803',
+      fillColor: '#f59e0b',
+      fillOpacity: 1,
+      weight: 3
+    })
+    .bindPopup('Transbordo: ' + transfer.stop_name)
+    .addTo(passengerStopLayer);
+  });
+
+  if (bounds.length) {
+    passengerMap.fitBounds(bounds, { padding: [35, 35] });
+  } else if (origin) {
+    passengerMap.setView([
+      Number(origin.stop_lat),
+      Number(origin.stop_lon)
+    ], 14);
+  }
+}
+
 $('passengerMapLine').addEventListener('change', e => {
   drawPassengerMap(e.target.value);
 });

@@ -1695,7 +1695,7 @@ function startPassengerNavigation() {
   passengerNavigationJourney = currentJourney;
   passengerNavigationStep = 0;
   passengerNavigationActive = true;
-
+  announcedPassengerStops.clear();
   // Mostrar panel de navegación
   $('passengerNavigation').hidden = false;
 

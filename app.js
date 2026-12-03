@@ -1825,6 +1825,10 @@ function activatePassengerGPS() {
     return;
   }
 
+  if (passengerNavigationWatch !== null) {
+    navigator.geolocation.clearWatch(passengerNavigationWatch);
+  }
+
   passengerNavigationWatch = navigator.geolocation.watchPosition(
     position => {
 
@@ -1833,12 +1837,77 @@ function activatePassengerGPS() {
 
       console.log('Posición GPS pasajero:', lat, lon);
 
+      // Mostrar posición en el mapa
       if (passengerMap) {
         passengerMap.setView([lat, lon], 16);
       }
 
+      // Comprobar siguiente parada
+      if (
+        passengerNavigationActive &&
+        passengerNavigationJourney
+      ) {
+
+        const leg =
+          passengerNavigationJourney.legs[passengerNavigationStep];
+
+        if (!leg) return;
+
+        const destination = stopObj(
+          leg.destination.stop_id
+        );
+
+        if (!destination) return;
+
+        const distance = passengerDistance(
+          lat,
+          lon,
+          Number(destination.stop_lat),
+          Number(destination.stop_lon)
+        );
+
+        console.log(
+          'Distancia a próxima parada:',
+          Math.round(distance),
+          'metros'
+        );
+
+        const details = $('navigationDetails');
+
+        if (details) {
+          details.textContent =
+            'Distancia a tu parada: ' +
+            Math.round(distance) + ' metros';
+        }
+
+        // Aviso al acercarse a 200 metros
+        if (
+          distance <= 200 &&
+          !announcedPassengerStops.has(destination.stop_id)
+        ) {
+
+          announcedPassengerStops.add(destination.stop_id);
+
+          const message =
+            'Atención. Próxima parada: ' +
+            destination.stop_name +
+            '. Prepárate para bajar.';
+
+          if ('speechSynthesis' in window) {
+            speechSynthesis.cancel();
+
+            const speech =
+              new SpeechSynthesisUtterance(message);
+
+            speech.lang = 'es-ES';
+            speechSynthesis.speak(speech);
+          }
+        }
+      }
+
     },
     error => {
+      console.error('Error GPS pasajero:', error);
       alert('No se ha podido obtener la posición GPS.');
     },
     {

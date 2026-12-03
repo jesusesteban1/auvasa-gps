@@ -1507,7 +1507,7 @@ journeys.slice(0, 10).forEach((journey, index) => {
   card.append(changes);
   output.append(card);
 });
-
+},50);
 });
 
 // ==========================================

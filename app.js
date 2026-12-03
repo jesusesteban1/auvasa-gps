@@ -1710,7 +1710,7 @@ function showPassengerNavigationStep() {
     '. Baja en ' +
     (destination ? destination.stop_name : 'tu destino') + '.';
 
-  const panel = $('navigationInstruction');
+  const panel = $('navigationStep');
 
   if (panel) {
     panel.textContent = message;

@@ -1560,8 +1560,12 @@ card.style.cursor = 'pointer';
 card.title = 'Pulsa para ver este recorrido en el mapa';
 
 card.addEventListener('click', () => {
-  drawJourneyOnMap(journey);
-  passengerMap.invalidateSize();
+  passengerView('map');
+
+  setTimeout(() => {
+    drawJourneyOnMap(journey);
+    passengerMap.invalidateSize();
+  }, 300);
 });
 
   const title = document.createElement('strong');

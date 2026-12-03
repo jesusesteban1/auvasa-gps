@@ -1952,7 +1952,7 @@ function activatePassengerGPS() {
 
 $('startPassengerGPS').addEventListener(
   'click',
-  activatePassengerGPS
+  startPassengerNavigation
 );
 
 $('nextNavigationStep').addEventListener(

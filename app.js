@@ -1554,8 +1554,15 @@ $('planJourney').addEventListener('click', () => {
 journeys.sort((a, b) => a.duration - b.duration);
 
 journeys.slice(0, 10).forEach((journey, index) => {
-  const card = document.createElement('div');
-  card.className = 'result-item';
+const card = document.createElement('div');
+card.className = 'result-item';
+card.style.cursor = 'pointer';
+card.title = 'Pulsa para ver este recorrido en el mapa';
+
+card.addEventListener('click', () => {
+  drawJourneyOnMap(journey);
+  passengerMap.invalidateSize();
+});
 
   const title = document.createElement('strong');
   title.textContent = index === 0

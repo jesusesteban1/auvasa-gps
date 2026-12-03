@@ -1400,8 +1400,7 @@ $('planJourney').addEventListener('click', () => {
       return aEnd - bEnd;
     });
 
-    
-journeys.forEach(journey => {
+  journeys.forEach(journey => {
   const firstLeg = journey.legs[0];
   const lastLeg = journey.legs[journey.legs.length - 1];
 

@@ -120,7 +120,24 @@
     </label>
 
     <div id="passengerMap" class="passenger-map"></div>
-  </section>
+
+    <div id="passengerNavigation" class="result-panel" hidden>
+      <h2>Tu viaje</h2>
+      <div id="navigationStep">
+        Preparando navegación...
+      </div>
+      <div id="navigationDetails"></div>
+      <button id="startPassengerGPS">
+        Activar seguimiento GPS
+      </button>
+      <button id="nextNavigationStep" class="secondary">
+        Siguiente paso
+      </button>
+      <button id="stopPassengerNavigation" class="secondary">
+        Finalizar viaje
+      </button>
+    </div>
+</section>
 
   <!-- BUSCADOR DE LÍNEAS -->
   <section id="view-lines" class="passenger-view" hidden>

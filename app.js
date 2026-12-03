@@ -1789,6 +1789,24 @@ function activatePassengerGPS() {
   );
 }
 // ==========================================
+// CONECTAR BOTONES DE NAVEGACIÓN
+// ==========================================
+
+$('startPassengerGPS').addEventListener(
+  'click',
+  activatePassengerGPS
+);
+
+$('nextNavigationStep').addEventListener(
+  'click',
+  nextPassengerNavigationStep
+);
+
+$('stopPassengerNavigation').addEventListener(
+  'click',
+  stopPassengerNavigation
+);
+// ==========================================
 // SERVICE WORKER
 // ==========================================
 

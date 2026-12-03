@@ -1688,7 +1688,7 @@ let passengerNavigationStep = 0;
 function startPassengerNavigation() {
 
   if (!currentJourney || !currentJourney.legs.length) {
-    alert('Primero debes calcular un viaje.');
+    alert('Primero selecciona un recorrido.');
     return;
   }
 
@@ -1696,9 +1696,21 @@ function startPassengerNavigation() {
   passengerNavigationStep = 0;
   passengerNavigationActive = true;
 
+  // Mostrar panel de navegación
+  $('passengerNavigation').hidden = false;
+
+  // Mostrar primera instrucción
   showPassengerNavigationStep();
 
-  alert('Navegación iniciada.');
+  // Activar seguimiento GPS
+  activatePassengerGPS();
+
+  // Centrar mapa en la ubicación del pasajero
+  if (passengerMap) {
+    setTimeout(() => {
+      passengerMap.invalidateSize();
+    }, 300);
+  }
 }
 
 // Mostrar instrucciones

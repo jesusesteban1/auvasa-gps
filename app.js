@@ -1560,12 +1560,28 @@ card.style.cursor = 'pointer';
 card.title = 'Pulsa para ver este recorrido en el mapa';
 
 card.addEventListener('click', () => {
+
+  // Guardar el viaje seleccionado
+  currentJourney = journey;
+
+  // Mostrar el recorrido en el mapa
   passengerView('map');
 
   setTimeout(() => {
-    drawJourneyOnMap(journey);
+    drawJourneyOnMap(currentJourney);
     passengerMap.invalidateSize();
   }, 300);
+
+  // Mostrar panel de navegación
+  const navigationPanel = $('passengerNavigation');
+
+  if (navigationPanel) {
+    navigationPanel.hidden = false;
+  }
+
+  // Mostrar instrucciones iniciales
+  $('navigationStep').textContent =
+    'Recorrido seleccionado. Pulsa Activar seguimiento GPS cuando estés preparado.';
 });
 
   const title = document.createElement('strong');

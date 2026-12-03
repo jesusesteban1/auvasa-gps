@@ -1683,7 +1683,7 @@ let passengerNavigationActive = false;
 let passengerNavigationWatch = null;
 let passengerNavigationJourney = null;
 let passengerNavigationStep = 0;
-
+let currentJourney = null;
 // Iniciar navegación
 function startPassengerNavigation() {
 

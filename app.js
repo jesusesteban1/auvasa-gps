@@ -1721,7 +1721,17 @@ function showPassengerNavigationStep() {
   const legs = passengerNavigationJourney.legs;
 
   if (passengerNavigationStep >= legs.length) {
-    alert('Has llegado al destino.');
+    const message = 'Has llegado a tu destino. Fin del recorrido.';
+
+    $('navigationStep').textContent = message;
+
+    if ('speechSynthesis' in window) {
+      speechSynthesis.cancel();
+      speechSynthesis.speak(
+        new SpeechSynthesisUtterance(message)
+      );
+    }
+
     stopPassengerNavigation();
     return;
   }
@@ -1729,31 +1739,53 @@ function showPassengerNavigationStep() {
   const leg = legs[passengerNavigationStep];
 
   const line = routeName(leg.trip.route_id);
+  const direction = directionName(
+    leg.trip.direction_id || '0'
+  );
+
   const origin = stopObj(leg.origin.stop_id);
   const destination = stopObj(leg.destination.stop_id);
 
-  const message =
+  let message =
+    'Etapa ' + (passengerNavigationStep + 1) +
+    ' de ' + legs.length + '. ' +
     'Coge la línea ' + line +
     ' en ' + (origin ? origin.stop_name : 'tu parada de origen') +
+    '. Dirección ' + direction +
     '. Baja en ' +
     (destination ? destination.stop_name : 'tu destino') + '.';
 
-  const panel = $('navigationStep');
+  // Avisar de transbordo
+  if (passengerNavigationStep < legs.length - 1) {
 
-  if (panel) {
-    panel.textContent = message;
+    const transfer = destination
+      ? destination.stop_name
+      : 'la siguiente parada';
+
+    message +=
+      ' Atención: tendrás que hacer transbordo en ' +
+      transfer + '.';
+  } else {
+    message += ' Esta es tu última línea.';
   }
 
+  $('navigationStep').textContent = message;
+
+  $('navigationDetails').textContent =
+    'Salida: ' + formatTime(leg.origin.departure_time) +
+    ' · Llegada: ' + formatTime(leg.destination.arrival_time);
+
   if ('speechSynthesis' in window) {
+
     speechSynthesis.cancel();
 
     const speech = new SpeechSynthesisUtterance(message);
     speech.lang = 'es-ES';
+    speech.rate = 0.95;
 
     speechSynthesis.speak(speech);
   }
 }
-
 // Siguiente paso
 function nextPassengerNavigationStep() {
 
